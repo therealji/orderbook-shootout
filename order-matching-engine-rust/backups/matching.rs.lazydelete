@@ -1,0 +1,215 @@
+use crate::order::{Order, OrderSide, OrderType, Price, Trade};
+use crate::orderbook::{OrderBook, MAX_PRICE};
+
+pub struct StandardMatchingStrategy;
+
+impl StandardMatchingStrategy {
+    pub fn new() -> Self {
+        Self
+    }
+
+    pub fn r#match(&self, book: &mut OrderBook, incoming: &mut Order, trades: &mut Vec<Trade>) {
+        if matches!(incoming.order_type, OrderType::Market) {
+            if matches!(incoming.side, OrderSide::Buy) {
+                incoming.price = MAX_PRICE as Price;
+            } else {
+                incoming.price = 0;
+            }
+        }
+
+        if matches!(incoming.side, OrderSide::Buy) {
+            if book.best_ask == -1 {
+                if incoming.quantity > 0 && !matches!(incoming.order_type, OrderType::Market) {
+                    book.add_order(incoming);
+                }
+                return;
+            }
+
+            let mut p: Price = book.best_ask;
+
+            while (p as usize) < MAX_PRICE {
+                if !book.ask_mask.test(p as usize) {
+                    let next = book.ask_mask.find_first_set(p as usize);
+                    if next >= MAX_PRICE {
+                        break;
+                    }
+                    p = next as Price;
+                }
+
+                if p > incoming.price && matches!(incoming.order_type, OrderType::Limit) {
+                    break;
+                }
+
+                let level = &mut book.asks[p as usize];
+                if level.active_count > 0 {
+                    let size = level.orders.len();
+                    let mut i = level.head_index as usize;
+                    while i < size {
+                        let book_order = &mut level.orders[i];
+                        if !book_order.active {
+                            if i == level.head_index as usize {
+                                level.head_index += 1;
+                            }
+                            i += 1;
+                            continue;
+                        }
+
+                        let qty = std::cmp::min(incoming.quantity, book_order.quantity);
+
+                        trades.push(Trade::new(
+                            book_order.id,
+                            incoming.id,
+                            incoming.symbol_id,
+                            book_order.price,
+                            qty,
+                        ));
+
+                        book_order.quantity -= qty;
+                        incoming.quantity -= qty;
+
+                        if book_order.quantity == 0 {
+                            book_order.active = false;
+                            level.active_count -= 1;
+                            if i == level.head_index as usize {
+                                level.head_index += 1;
+                            }
+                            if level.active_count == 0 {
+                                book.ask_mask.clear(p as usize);
+                                level.orders.clear();
+                                level.head_index = 0;
+                                break;
+                            }
+                        }
+                        if incoming.quantity == 0 {
+                            break;
+                        }
+                        i += 1;
+                    }
+                }
+
+                if incoming.quantity == 0 {
+                    break;
+                }
+                p += 1;
+                if p > book.best_ask {
+                    book.best_ask = if (p as usize) < MAX_PRICE { p } else { -1 };
+                }
+            }
+            if book.best_ask >= 0 {
+                let next = book.ask_mask.find_first_set(book.best_ask as usize);
+                if next >= MAX_PRICE {
+                    book.best_ask = -1;
+                }
+            }
+        } else {
+            // Sell side
+            if book.best_bid == 0 && !book.bid_mask.test(0) {
+                if incoming.quantity > 0 && !matches!(incoming.order_type, OrderType::Market) {
+                    book.add_order(incoming);
+                }
+                return;
+            }
+
+            let mut p: Price = book.best_bid;
+            loop {
+                if p < 0 {
+                    break;
+                }
+                if !book.bid_mask.test(p as usize) {
+                    if p == 0 {
+                        break;
+                    }
+                    let next = book.bid_mask.find_first_set_down((p - 1) as usize);
+                    if next >= MAX_PRICE {
+                        if book.bid_mask.test(0) {
+                            p = 0;
+                        } else {
+                            break;
+                        }
+                    } else {
+                        p = next as Price;
+                    }
+                    if !book.bid_mask.test(p as usize) {
+                        break;
+                    }
+                }
+
+                if p < incoming.price && matches!(incoming.order_type, OrderType::Limit) {
+                    break;
+                }
+
+                let level = &mut book.bids[p as usize];
+                if level.active_count > 0 {
+                    let size = level.orders.len();
+                    let mut i = level.head_index as usize;
+                    while i < size {
+                        let book_order = &mut level.orders[i];
+                        if !book_order.active {
+                            if i == level.head_index as usize {
+                                level.head_index += 1;
+                            }
+                            i += 1;
+                            continue;
+                        }
+
+                        let qty = std::cmp::min(incoming.quantity, book_order.quantity);
+                        trades.push(Trade::new(
+                            book_order.id,
+                            incoming.id,
+                            incoming.symbol_id,
+                            book_order.price,
+                            qty,
+                        ));
+
+                        book_order.quantity -= qty;
+                        incoming.quantity -= qty;
+
+                        if book_order.quantity == 0 {
+                            book_order.active = false;
+                            level.active_count -= 1;
+                            if i == level.head_index as usize {
+                                level.head_index += 1;
+                            }
+                            if level.active_count == 0 {
+                                book.bid_mask.clear(p as usize);
+                                level.orders.clear();
+                                level.head_index = 0;
+                                break;
+                            }
+                        }
+                        if incoming.quantity == 0 {
+                            break;
+                        }
+                        i += 1;
+                    }
+                }
+
+                if incoming.quantity == 0 {
+                    break;
+                }
+                if p == 0 {
+                    break;
+                }
+                p -= 1;
+                book.best_bid = p;
+            }
+            if book.best_bid > 0 && !book.bid_mask.test(book.best_bid as usize) {
+                let next = book.bid_mask.find_first_set_down(book.best_bid as usize);
+                book.best_bid = if next >= MAX_PRICE { 0 } else { next as Price };
+                if !book.bid_mask.test(book.best_bid as usize) {
+                    book.best_bid = 0;
+                }
+            }
+        }
+
+        if incoming.quantity > 0 && !matches!(incoming.order_type, OrderType::Market) {
+            book.add_order(incoming);
+        }
+    }
+}
+
+impl Default for StandardMatchingStrategy {
+    fn default() -> Self {
+        Self::new()
+    }
+}

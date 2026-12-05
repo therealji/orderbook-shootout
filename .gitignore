@@ -1,0 +1,28 @@
+# OS / editor noise
+.DS_Store
+.vscode/
+.idea/
+*.swp
+
+# Local agent tooling state (worktrees, per-machine settings)
+.claude/
+
+# Build outputs
+order-matching-engine-cpp/build/
+order-matching-engine-rust/target/
+order-matching-engine-go/bin/
+
+# Prebuilt checkpoint binaries. The matching *sources* in backups/ are
+# tracked; rebuild a checkpoint from them rather than shipping executables.
+order-matching-engine-*/backups/benchmark.*
+!order-matching-engine-rust/backups/benchmark.rs.*
+
+# Python
+__pycache__/
+*.pyc
+venv/
+.venv/
+
+# Internal working notes that are not part of the published project
+order-matching-engine-cpp/AUDIT.md
+order-matching-engine-cpp/docs/prediction_markets_research.md

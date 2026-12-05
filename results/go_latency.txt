@@ -1,0 +1,51 @@
+Running Warmup Phase with 5 threads...
+Warmup complete.
+Preparing benchmark with 5 threads...
+Latency measurement ENABLED (expect lower throughput).
+Pre-generating orders...
+Starting benchmark (10 runs)....
+Run 1: 2.186616958 seconds. Throughput: 22866373 orders/second
+  Trades Executed: 39599562
+  Backpressure (Wait): Total=0ns Avg=0ns/order
+  Latency (ns): Avg=13304521 P50=12391917 P99=29950416 Max=45393666
+Run 2: 2.045023208 seconds. Throughput: 24449600 orders/second
+  Trades Executed: 39599562
+  Backpressure (Wait): Total=0ns Avg=0ns/order
+  Latency (ns): Avg=12442730 P50=11911166 P99=18994583 Max=22412292
+Run 3: 2.041509833 seconds. Throughput: 24491677 orders/second
+  Trades Executed: 39599562
+  Backpressure (Wait): Total=0ns Avg=0ns/order
+  Latency (ns): Avg=12483970 P50=11893292 P99=18320875 Max=21260708
+Run 4: 2.068350833 seconds. Throughput: 24173848 orders/second
+  Trades Executed: 39599562
+  Backpressure (Wait): Total=0ns Avg=0ns/order
+  Latency (ns): Avg=12580014 P50=11946750 P99=19325959 Max=23821000
+Run 5: 2.042875167 seconds. Throughput: 24475308 orders/second
+  Trades Executed: 39599562
+  Backpressure (Wait): Total=0ns Avg=0ns/order
+  Latency (ns): Avg=12424842 P50=11801125 P99=18459792 Max=20535416
+Run 6: 2.111585917 seconds. Throughput: 23678884 orders/second
+  Trades Executed: 39599562
+  Backpressure (Wait): Total=0ns Avg=0ns/order
+  Latency (ns): Avg=12765797 P50=12071167 P99=20183958 Max=27007875
+Run 7: 2.076772125 seconds. Throughput: 24075823 orders/second
+  Trades Executed: 39599562
+  Backpressure (Wait): Total=0ns Avg=0ns/order
+  Latency (ns): Avg=12572502 P50=11868875 P99=19324416 Max=22129250
+Run 8: 2.088862667 seconds. Throughput: 23936470 orders/second
+  Trades Executed: 39599562
+  Backpressure (Wait): Total=0ns Avg=0ns/order
+  Latency (ns): Avg=12622834 P50=11922208 P99=19241834 Max=23584875
+Run 9: 2.092186208 seconds. Throughput: 23898446 orders/second
+  Trades Executed: 39599562
+  Backpressure (Wait): Total=0ns Avg=0ns/order
+  Latency (ns): Avg=12812226 P50=12277291 P99=18801250 Max=20978167
+Run 10: 2.067690708 seconds. Throughput: 24181566 orders/second
+  Trades Executed: 39599562
+  Backpressure (Wait): Total=0ns Avg=0ns/order
+  Latency (ns): Avg=12644713 P50=12077834 P99=18643709 Max=23374459
+
+--- Benchmark Summary (10 Runs) ---
+Average Throughput: 24022799 orders/second
+Minimum Throughput: 22866373 orders/second
+Maximum Throughput: 24491677 orders/second

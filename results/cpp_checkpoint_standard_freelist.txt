@@ -1,0 +1,41 @@
+Running Warmup Phase with 5 threads...
+Warmup complete.
+Preparing benchmark with 5 threads...
+Latency measurement DISABLED (max throughput).
+Pre-generating orders...
+Starting benchmark (10 runs)....
+Run 1: 0.506713 seconds. Throughput: 98675162 orders/second
+  Trades Executed: 39596452
+  Backpressure (Wait): Total=0ns Avg=0ns/order
+Run 2: 0.48543 seconds. Throughput: 103001418 orders/second
+  Trades Executed: 39596452
+  Backpressure (Wait): Total=0ns Avg=0ns/order
+Run 3: 0.48191 seconds. Throughput: 103753884 orders/second
+  Trades Executed: 39596452
+  Backpressure (Wait): Total=0ns Avg=0ns/order
+Run 4: 0.492126 seconds. Throughput: 101600022 orders/second
+  Trades Executed: 39596452
+  Backpressure (Wait): Total=0ns Avg=0ns/order
+Run 5: 0.474261 seconds. Throughput: 105427161 orders/second
+  Trades Executed: 39596452
+  Backpressure (Wait): Total=0ns Avg=0ns/order
+Run 6: 0.492684 seconds. Throughput: 101484841 orders/second
+  Trades Executed: 39596452
+  Backpressure (Wait): Total=0ns Avg=0ns/order
+Run 7: 0.490389 seconds. Throughput: 101959889 orders/second
+  Trades Executed: 39596452
+  Backpressure (Wait): Total=0ns Avg=0ns/order
+Run 8: 0.495515 seconds. Throughput: 100905212 orders/second
+  Trades Executed: 39596452
+  Backpressure (Wait): Total=0ns Avg=0ns/order
+Run 9: 0.487222 seconds. Throughput: 102622632 orders/second
+  Trades Executed: 39596452
+  Backpressure (Wait): Total=0ns Avg=0ns/order
+Run 10: 0.498378 seconds. Throughput: 100325547 orders/second
+  Trades Executed: 39596452
+  Backpressure (Wait): Total=0ns Avg=0ns/order
+
+--- Benchmark Summary (10 Runs) ---
+Average Throughput: 101975576 orders/second
+Minimum Throughput: 98675162 orders/second
+Maximum Throughput: 105427161 orders/second

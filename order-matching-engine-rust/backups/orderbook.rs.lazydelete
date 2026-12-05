@@ -1,0 +1,232 @@
+use crate::bitset::PriceBitset;
+use crate::order::{Order, OrderId, OrderSide, Price};
+
+pub const MAX_PRICE: usize = 100_000;
+const INITIAL_ID_LOCATION_CAPACITY: usize = 10_000_000;
+
+#[derive(Copy, Clone, Debug)]
+pub struct OrderLocation {
+    pub price: Price,
+    pub index: i32,
+}
+
+impl OrderLocation {
+    pub const EMPTY: Self = Self {
+        price: -1,
+        index: -1,
+    };
+}
+
+pub struct PriceLevel {
+    pub orders: Vec<Order>,
+    pub active_count: i32,
+    pub head_index: i32,
+}
+
+impl PriceLevel {
+    fn new() -> Self {
+        Self {
+            orders: Vec::new(),
+            active_count: 0,
+            head_index: 0,
+        }
+    }
+}
+
+pub struct OrderBook {
+    pub(crate) bids: Vec<PriceLevel>,
+    pub(crate) asks: Vec<PriceLevel>,
+    pub(crate) bid_mask: PriceBitset,
+    pub(crate) ask_mask: PriceBitset,
+    pub(crate) best_bid: Price,
+    pub(crate) best_ask: Price,
+    pub(crate) id_to_location: Vec<OrderLocation>,
+}
+
+impl OrderBook {
+    pub fn new() -> Self {
+        let mut bids = Vec::with_capacity(MAX_PRICE);
+        let mut asks = Vec::with_capacity(MAX_PRICE);
+        for _ in 0..MAX_PRICE {
+            bids.push(PriceLevel::new());
+            asks.push(PriceLevel::new());
+        }
+        Self {
+            bids,
+            asks,
+            bid_mask: PriceBitset::new(MAX_PRICE),
+            ask_mask: PriceBitset::new(MAX_PRICE),
+            best_bid: 0,
+            best_ask: -1,
+            id_to_location: vec![OrderLocation::EMPTY; INITIAL_ID_LOCATION_CAPACITY],
+        }
+    }
+
+    pub fn add_order(&mut self, order: &Order) {
+        if order.price < 0 || (order.price as usize) >= MAX_PRICE {
+            return;
+        }
+
+        let id = order.id as usize;
+        if id >= self.id_to_location.len() {
+            let new_len = id * 2;
+            self.id_to_location.resize(new_len, OrderLocation::EMPTY);
+        }
+
+        let is_bid = matches!(order.side, OrderSide::Buy);
+        let levels = if is_bid {
+            &mut self.bids
+        } else {
+            &mut self.asks
+        };
+        let level = &mut levels[order.price as usize];
+
+        self.id_to_location[id] = OrderLocation {
+            price: order.price,
+            index: level.orders.len() as i32,
+        };
+
+        level.orders.push(*order);
+        level.active_count += 1;
+
+        if is_bid {
+            self.bid_mask.set(order.price as usize);
+            if order.price > self.best_bid {
+                self.best_bid = order.price;
+            }
+        } else {
+            self.ask_mask.set(order.price as usize);
+            if self.best_ask == -1 || order.price < self.best_ask {
+                self.best_ask = order.price;
+            }
+        }
+    }
+
+    pub fn cancel_order(&mut self, order_id: OrderId) {
+        let id = order_id as usize;
+        if id >= self.id_to_location.len() {
+            return;
+        }
+        let loc = self.id_to_location[id];
+        if loc.price == -1 {
+            return;
+        }
+        if loc.price < 0 || (loc.price as usize) >= MAX_PRICE {
+            return;
+        }
+        let price_idx = loc.price as usize;
+        let order_idx = loc.index as usize;
+
+        let mut found = false;
+
+        // Check bids
+        {
+            let level = &mut self.bids[price_idx];
+            if order_idx < level.orders.len() && level.orders[order_idx].id == order_id {
+                let o = &mut level.orders[order_idx];
+                if o.active {
+                    o.active = false;
+                    level.active_count -= 1;
+                    let active_count = level.active_count;
+                    if active_count == 0 {
+                        self.bid_mask.clear(price_idx);
+                        if loc.price == self.best_bid {
+                            let p = self.bid_mask.find_first_set_down(MAX_PRICE);
+                            self.best_bid = if p >= MAX_PRICE { 0 } else { p as Price };
+                        }
+                    }
+                    found = true;
+                }
+            }
+        }
+
+        if !found {
+            let level = &mut self.asks[price_idx];
+            if order_idx < level.orders.len() && level.orders[order_idx].id == order_id {
+                let o = &mut level.orders[order_idx];
+                if o.active {
+                    o.active = false;
+                    level.active_count -= 1;
+                    let active_count = level.active_count;
+                    if active_count == 0 {
+                        self.ask_mask.clear(price_idx);
+                        if loc.price == self.best_ask {
+                            let p = self.ask_mask.find_first_set(0);
+                            self.best_ask = if p >= MAX_PRICE { -1 } else { p as Price };
+                        }
+                    }
+                    found = true;
+                }
+            }
+        }
+
+        if found {
+            self.id_to_location[id] = OrderLocation::EMPTY;
+        }
+    }
+
+    pub fn reset(&mut self) {
+        for level in self.bids.iter_mut() {
+            level.orders.clear();
+            level.active_count = 0;
+            level.head_index = 0;
+        }
+        for level in self.asks.iter_mut() {
+            level.orders.clear();
+            level.active_count = 0;
+            level.head_index = 0;
+        }
+        self.bid_mask.clear_all();
+        self.ask_mask.clear_all();
+        self.best_bid = 0;
+        self.best_ask = -1;
+        for loc in self.id_to_location.iter_mut() {
+            *loc = OrderLocation::EMPTY;
+        }
+    }
+
+    pub fn print_book(&self) {
+        let mut count: usize = 0;
+        for level in &self.bids {
+            count += level.active_count as usize;
+        }
+        for level in &self.asks {
+            count += level.active_count as usize;
+        }
+        println!("OrderBook Active Orders: {count}");
+    }
+
+    pub fn bids(&self) -> &Vec<PriceLevel> {
+        &self.bids
+    }
+    pub fn asks(&self) -> &Vec<PriceLevel> {
+        &self.asks
+    }
+    pub fn bid_mask(&self) -> &PriceBitset {
+        &self.bid_mask
+    }
+    pub fn ask_mask(&self) -> &PriceBitset {
+        &self.ask_mask
+    }
+
+    pub fn level(&self, price: Price, side: OrderSide) -> &PriceLevel {
+        let idx = price as usize;
+        match side {
+            OrderSide::Buy => &self.bids[idx],
+            OrderSide::Sell => &self.asks[idx],
+        }
+    }
+
+    pub fn best_bid(&self) -> Price {
+        self.best_bid
+    }
+    pub fn best_ask(&self) -> Price {
+        self.best_ask
+    }
+}
+
+impl Default for OrderBook {
+    fn default() -> Self {
+        Self::new()
+    }
+}

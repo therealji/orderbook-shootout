@@ -1,0 +1,204 @@
+package matchingengine
+
+import "fmt"
+
+const (
+	MaxPrice                    = 100_000
+	InitialIDLocationCapacity   = 10_000_000
+)
+
+type OrderLocation struct {
+	Price Price
+	Index int32
+}
+
+func emptyLocation() OrderLocation {
+	return OrderLocation{Price: -1, Index: -1}
+}
+
+type PriceLevel struct {
+	Orders      []Order
+	ActiveCount int32
+	HeadIndex   int32
+}
+
+type OrderBook struct {
+	bids         []PriceLevel
+	asks         []PriceLevel
+	bidMask      *PriceBitset
+	askMask      *PriceBitset
+	bestBid      Price
+	bestAsk      Price
+	idToLocation []OrderLocation
+}
+
+func NewOrderBook() *OrderBook {
+	ob := &OrderBook{
+		bids:         make([]PriceLevel, MaxPrice),
+		asks:         make([]PriceLevel, MaxPrice),
+		bidMask:      NewPriceBitset(MaxPrice),
+		askMask:      NewPriceBitset(MaxPrice),
+		bestBid:      0,
+		bestAsk:      -1,
+		idToLocation: make([]OrderLocation, InitialIDLocationCapacity),
+	}
+	empty := emptyLocation()
+	for i := range ob.idToLocation {
+		ob.idToLocation[i] = empty
+	}
+	return ob
+}
+
+func (b *OrderBook) Bids() []PriceLevel       { return b.bids }
+func (b *OrderBook) Asks() []PriceLevel       { return b.asks }
+func (b *OrderBook) BidMask() *PriceBitset    { return b.bidMask }
+func (b *OrderBook) AskMask() *PriceBitset    { return b.askMask }
+func (b *OrderBook) BestBid() Price           { return b.bestBid }
+func (b *OrderBook) BestAsk() Price           { return b.bestAsk }
+
+func (b *OrderBook) Level(price Price, side OrderSide) *PriceLevel {
+	if side == Buy {
+		return &b.bids[price]
+	}
+	return &b.asks[price]
+}
+
+func (b *OrderBook) AddOrder(order *Order) {
+	if order.Price < 0 || int64(order.Price) >= int64(MaxPrice) {
+		return
+	}
+	idIdx := int(order.ID)
+	if idIdx >= len(b.idToLocation) {
+		newLen := idIdx * 2
+		extra := make([]OrderLocation, newLen-len(b.idToLocation))
+		empty := emptyLocation()
+		for i := range extra {
+			extra[i] = empty
+		}
+		b.idToLocation = append(b.idToLocation, extra...)
+	}
+
+	isBid := order.Side == Buy
+	var level *PriceLevel
+	if isBid {
+		level = &b.bids[order.Price]
+	} else {
+		level = &b.asks[order.Price]
+	}
+
+	b.idToLocation[idIdx] = OrderLocation{Price: order.Price, Index: int32(len(level.Orders))}
+	level.Orders = append(level.Orders, *order)
+	level.ActiveCount++
+
+	if isBid {
+		b.bidMask.Set(uint64(order.Price))
+		if order.Price > b.bestBid {
+			b.bestBid = order.Price
+		}
+	} else {
+		b.askMask.Set(uint64(order.Price))
+		if b.bestAsk == -1 || order.Price < b.bestAsk {
+			b.bestAsk = order.Price
+		}
+	}
+}
+
+func (b *OrderBook) CancelOrder(orderID OrderID) {
+	idIdx := int(orderID)
+	if idIdx >= len(b.idToLocation) {
+		return
+	}
+	loc := b.idToLocation[idIdx]
+	if loc.Price == -1 {
+		return
+	}
+	if loc.Price < 0 || int64(loc.Price) >= int64(MaxPrice) {
+		return
+	}
+
+	priceIdx := int(loc.Price)
+	orderIdx := int(loc.Index)
+	found := false
+
+	{
+		level := &b.bids[priceIdx]
+		if orderIdx < len(level.Orders) && level.Orders[orderIdx].ID == orderID {
+			o := &level.Orders[orderIdx]
+			if o.Active {
+				o.Active = false
+				level.ActiveCount--
+				if level.ActiveCount == 0 {
+					b.bidMask.Clear(uint64(priceIdx))
+					if loc.Price == b.bestBid {
+						p := b.bidMask.FindFirstSetDown(MaxPrice)
+						if p >= MaxPrice {
+							b.bestBid = 0
+						} else {
+							b.bestBid = Price(p)
+						}
+					}
+				}
+				found = true
+			}
+		}
+	}
+
+	if !found {
+		level := &b.asks[priceIdx]
+		if orderIdx < len(level.Orders) && level.Orders[orderIdx].ID == orderID {
+			o := &level.Orders[orderIdx]
+			if o.Active {
+				o.Active = false
+				level.ActiveCount--
+				if level.ActiveCount == 0 {
+					b.askMask.Clear(uint64(priceIdx))
+					if loc.Price == b.bestAsk {
+						p := b.askMask.FindFirstSet(0)
+						if p >= MaxPrice {
+							b.bestAsk = -1
+						} else {
+							b.bestAsk = Price(p)
+						}
+					}
+				}
+				found = true
+			}
+		}
+	}
+
+	if found {
+		b.idToLocation[idIdx] = emptyLocation()
+	}
+}
+
+func (b *OrderBook) Reset() {
+	for i := range b.bids {
+		b.bids[i].Orders = b.bids[i].Orders[:0]
+		b.bids[i].ActiveCount = 0
+		b.bids[i].HeadIndex = 0
+	}
+	for i := range b.asks {
+		b.asks[i].Orders = b.asks[i].Orders[:0]
+		b.asks[i].ActiveCount = 0
+		b.asks[i].HeadIndex = 0
+	}
+	b.bidMask.ClearAll()
+	b.askMask.ClearAll()
+	b.bestBid = 0
+	b.bestAsk = -1
+	empty := emptyLocation()
+	for i := range b.idToLocation {
+		b.idToLocation[i] = empty
+	}
+}
+
+func (b *OrderBook) PrintBook() {
+	count := 0
+	for _, lvl := range b.bids {
+		count += int(lvl.ActiveCount)
+	}
+	for _, lvl := range b.asks {
+		count += int(lvl.ActiveCount)
+	}
+	fmt.Printf("OrderBook Active Orders: %d\n", count)
+}

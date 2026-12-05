@@ -1,0 +1,10 @@
+Output of: python3 scripts/latency_curve.py --passes 5
+
+Summary. Saturated = targets >= 40 M/s, low load = targets <= 10 M/s;
+every (pass, target) point in range is one sample.
+  port     saturated throughput, M/s            saturated             low load
+                  median (min - max)      p50 ms / p99 ms      p50 us / p99 ms
+  C++         30.7 (25.7 - 33.5)           9.4 / 16.6          40.8 / 6.5     
+  Rust        30.3 (27.9 - 32.9)           9.4 / 16.5          34.4 / 6.4     
+  Go          24.2 (17.7 - 25.1)          12.0 / 19.5          57.2 / 4.9     
+  Trade counts are identical across the three ports.

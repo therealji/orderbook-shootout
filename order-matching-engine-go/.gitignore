@@ -1,0 +1,7 @@
+# Built binaries. Patterns are anchored to the module root on purpose: a bare
+# `server` / `benchmark` would also ignore the cmd/server and cmd/benchmark
+# source directories.
+/bin/
+/server
+/benchmark
+*.out
