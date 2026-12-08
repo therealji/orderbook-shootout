@@ -79,12 +79,14 @@ harness problems were fixed; see the note there.
 
 ## Attribution and license
 
+Everything in this repository is released under the MIT License; see
+[`LICENSE`](LICENSE).
+
 The C++ engine is derived from
 [order-matching-engine](https://github.com/PIYUSH-KUMAR1809/order-matching-engine)
-by Piyush Kumar, used under the MIT License (see
+by Piyush Kumar, used under the MIT License (the original notice is kept in
 [`order-matching-engine-cpp/LICENSE`](order-matching-engine-cpp/LICENSE)). It
 has since been modified substantially: pooled allocation, eager removal of
 cancelled and filled orders through a per-level free list, a hash-map order
 index, the order semantics listed above, and new benchmark modes. The Rust and
-Go engines are ports of that modified C++ engine and are distributed under the
-same license.
+Go engines are ports of that modified C++ engine.
